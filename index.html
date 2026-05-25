@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TEDET 2026 Forecast Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f0f4f8;color:#1a202c;font-size:14px}
+header{background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;padding:16px 24px}
+header h1{font-size:19px;font-weight:700}
+header p{font-size:11px;opacity:.75;margin-top:2px}
+nav{display:flex;background:#fff;border-bottom:2px solid #e2e8f0;overflow-x:auto}
+nav button{padding:11px 16px;border:none;background:none;cursor:pointer;font-size:12px;white-space:nowrap;border-bottom:3px solid transparent;color:#718096;transition:all .2s}
+nav button.active{color:#2b6cb0;border-bottom-color:#2b6cb0;font-weight:700}
+nav button:hover:not(.active){background:#f7fafc;color:#2d3748}
+.tab{display:none;padding:18px}
+.tab.active{display:block}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);padding:16px;margin-bottom:14px}
+.card h3{font-size:12px;color:#4a5568;margin-bottom:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.1);border-left:4px solid #4299e1}
+.kpi.green{border-left-color:#48bb78}.kpi.orange{border-left-color:#ed8936}
+.kpi.purple{border-left-color:#9f7aea}.kpi.red{border-left-color:#f56565}
+.kpi label{font-size:10px;color:#718096;text-transform:uppercase;letter-spacing:.5px}
+.kpi .v25{font-size:10px;color:#a0aec0;margin-top:2px}
+.kpi .v26{font-size:18px;font-weight:700;color:#1a202c;margin-top:3px}
+.kpi .delta{font-size:10px;margin-top:3px;font-weight:600}
+.delta.up{color:#48bb78}.delta.dn{color:#f56565}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.two-col{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#edf2f7;padding:7px 9px;text-align:left;font-size:10px;text-transform:uppercase;color:#4a5568;border-bottom:2px solid #e2e8f0}
+td{padding:6px 9px;border-bottom:1px solid #f0f4f8}
+tr:hover td{background:#f7fafc}
+.cat-row td{background:#edf2f7;font-weight:700;color:#2d3748}
+.sub-row td{padding-left:22px;color:#4a5568}
+.one-time td{color:#a0aec0;font-style:italic}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:10px;padding:1px 5px;border-radius:10px;font-weight:600}
+.b-fix{background:#e0e7ff;color:#3730a3}
+.b-var{background:#fef3c7;color:#92400e}
+.b-one{background:#fce8f3;color:#9d174d}
+.inp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.inp-row label{font-size:11px;color:#4a5568;min-width:155px}
+.inp-row input[type=number]{width:110px;padding:5px 7px;border:1px solid #cbd5e0;border-radius:6px;font-size:12px}
+.inp-row input[type=range]{width:140px;accent-color:#2b6cb0}
+.vd{font-size:12px;font-weight:700;color:#2b6cb0;min-width:46px}
+.hint{background:#ebf8ff;border:1px solid #bee3f8;border-radius:8px;padding:10px;margin-bottom:12px;font-size:12px;color:#2c5282}
+.chart-wrap{position:relative;height:260px;margin-top:10px}
+.be-box{background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:10px;margin:10px 0;font-size:12px;color:#276749}
+.travel-res{background:linear-gradient(135deg,#2b6cb0,#4299e1);color:#fff;border-radius:10px;padding:14px;text-align:center;margin-bottom:14px}
+.travel-res .big{font-size:26px;font-weight:700;margin:6px 0}
+.travel-res .sub{font-size:11px;opacity:.85}
+/* ---- TAG TOGGLE ---- */
+.tag-row{display:flex;align-items:center;padding:6px 8px;border-bottom:1px solid #f0f4f8;gap:8px}
+.tag-row:hover{background:#f7fafc}
+.tag-row .item-name{flex:1;font-size:12px}
+.tag-row .item-eng{font-size:10px;color:#718096}
+.tag-row .item-amt{font-size:12px;color:#4a5568;min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.tag-row .item-rate{font-size:10px;color:#718096;min-width:80px;text-align:right}
+.tag-btn{display:flex;border-radius:20px;overflow:hidden;border:1px solid #e2e8f0;flex-shrink:0}
+.tag-btn button{padding:3px 9px;border:none;cursor:pointer;font-size:10px;font-weight:600;transition:all .15s;background:#f7fafc;color:#718096}
+.tag-btn button.active-fix{background:#e0e7ff;color:#3730a3}
+.tag-btn button.active-var{background:#fef3c7;color:#92400e}
+.tag-btn button.active-one{background:#fce8f3;color:#9d174d}
+.cat-header{background:#edf2f7;padding:8px 10px;font-size:11px;font-weight:700;color:#2d3748;display:flex;justify-content:space-between;align-items:center}
+.tag-summary{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:10px}
+/* ---- PER HEAD ---- */
+.ph-bar{height:32px;border-radius:6px;overflow:hidden;display:flex;margin:6px 0}
+.ph-seg{display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700;min-width:0;overflow:hidden;white-space:nowrap;transition:width .4s}
+.ph-table td{font-size:12px;vertical-align:middle}
+.ph-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+footer{text-align:center;padding:12px;color:#a0aec0;font-size:10px;background:#fff;margin-top:14px}
+/* ---- PASSWORD OVERLAY ---- */
+#pw-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#1a365d,#2b6cb0);display:flex;align-items:center;justify-content:center;z-index:9999}
+#pw-box{background:#fff;border-radius:16px;padding:40px 36px;width:340px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#pw-box h2{font-size:18px;color:#1a365d;margin-bottom:4px}
+#pw-box p{font-size:12px;color:#718096;margin-bottom:24px}
+#pw-input{width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:8px;font-size:15px;text-align:center;letter-spacing:3px;outline:none;transition:border .2s}
+#pw-input:focus{border-color:#2b6cb0}
+#pw-btn{margin-top:12px;width:100%;padding:10px;background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:opacity .2s}
+#pw-btn:hover{opacity:.88}
+#pw-err{color:#e53e3e;font-size:12px;margin-top:8px;min-height:16px}
+.pos{color:#48bb78;font-weight:600}.neg{color:#f56565;font-weight:600}
+.sec-title{font-size:15px;font-weight:700;color:#2d3748;margin-bottom:10px;padding-bottom:5px;border-bottom:2px solid #e2e8f0}
+</style>
+</head>
+<body>
+<!-- PASSWORD OVERLAY -->
+<div id="pw-overlay">
+  <div id="pw-box">
+    <h2>📊 TEDET 2026 Dashboard</h2>
+    <p>Internal use only — enter password to continue</p>
+    <input id="pw-input" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')checkPw()">
+    <button id="pw-btn" onclick="checkPw()">Unlock →</button>
+    <div id="pw-err"></div>
+  </div>
+</div>
+
+<header style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <div>
+    <h1>📊 TEDET 2026 Forecast Dashboard</h1>
+    <p>Source: Tab "สรุป", สรุป_ค่าใช้จ่าย TEDET 2025.xlsx — Toggle cost tags live in the 🏷️ tab</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+    <span id="save-badge" style="font-size:11px;color:#9ae6b4;opacity:0;transition:opacity .4s">✓ Saved</span>
+    <button onclick="resetState()" style="padding:5px 12px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;cursor:pointer;font-size:11px">↺ Reset defaults</button>
+    <button onclick="lockDashboard()" title="Lock dashboard" style="padding:5px 10px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;cursor:pointer;font-size:13px">🔒</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('overview',this)">📊 2025 vs 2026</button>
+  <button onclick="showTab('actuals',this)">📋 2025 Actuals</button>
+  <button onclick="showTab('tags',this)">🏷️ Cost Tags</button>
+  <button onclick="showTab('forecast',this)">📈 2026 Forecast</button>
+  <button onclick="showTab('breakeven',this)">⚖️ Breakeven</button>
+  <button onclick="showTab('travel',this)">✈️ Travel Award</button>
+</nav>
+
+<!-- ═══════════════════════════ TAB 1: OVERVIEW ═══════════════════════════ -->
+<div id="tab-overview" class="tab active">
+  <div class="hint">Plug in <strong>2026 student count</strong> below. Cost tags (🏷️) drive fixed vs variable split across all tabs — change them anytime.</div>
+  <div class="card">
+    <h3>2026 Inputs</h3>
+    <div class="inp-row"><label>Total Students 2026</label><input type="number" id="ov-stu" value="400000" min="100000" max="700000" step="1000" oninput="updateAll()"><span class="vd" id="ov-stu-lbl">400,000</span><span style="font-size:10px;color:#718096" id="ov-stu-pct"></span></div>
+    <div class="inp-row"><label>Registration Fee (฿/student)</label><input type="number" id="ov-fee" value="150" min="100" max="300" step="5" oninput="updateAll()"><span class="vd" id="ov-fee-lbl">฿150</span></div>
+    <div class="inp-row"><label>Fixed Cost Growth %</label><input type="range" id="ov-fcgr" value="5" min="0" max="20" step="1" oninput="updateAll()"><span class="vd" id="ov-fcgr-lbl">5%</span></div>
+    <div class="inp-row"><label>Travel Award 2026 (฿)</label><input type="number" id="ov-travel" value="646000" min="0" max="5000000" step="10000" oninput="updateAll()"><span class="vd" id="ov-travel-lbl">฿646,000</span></div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><label>Students</label><div class="v25">2025: 382,594</div><div class="v26" id="k-stu">—</div><div class="delta" id="k-stu-d">—</div></div>
+    <div class="kpi green"><label>Net Revenue (ex-VAT)</label><div class="v25">2025: ฿53,634,673</div><div class="v26" id="k-rev">—</div><div class="delta" id="k-rev-d">—</div></div>
+    <div class="kpi orange"><label>Total Expenses</label><div class="v25">2025: ฿40,702,802</div><div class="v26" id="k-exp">—</div><div class="delta" id="k-exp-d">—</div></div>
+    <div class="kpi purple"><label>Net Surplus</label><div class="v25">2025: ฿12,931,871 (adj ฿13,481,871)</div><div class="v26" id="k-sur">—</div><div class="delta" id="k-sur-d">—</div></div>
+    <div class="kpi red"><label>Total Cost / Head</label><div class="v25">2025: ฿106.39</div><div class="v26" id="k-cps">—</div><div class="delta" id="k-cps-d">—</div></div>
+    <div class="kpi green"><label>Net Surplus / Head</label><div class="v25">2025: ฿33.79</div><div class="v26" id="k-sph">—</div><div class="delta" id="k-sph-d">—</div></div>
+    <div class="kpi"><label>Net Margin %</label><div class="v25">2025: 24.1%</div><div class="v26" id="k-mgn">—</div><div class="delta" id="k-mgn-d">—</div></div>
+    <div class="kpi purple"><label>Gross Revenue</label><div class="v25">2025: ฿57,389,100</div><div class="v26" id="k-grev">—</div><div class="delta" id="k-grev-d">—</div></div>
+  </div>
+
+  <!-- PER HEAD SECTION -->
+  <div class="card">
+    <h3>Per-Head Economics — Fixed Cost/Head Moves With Student Volume</h3>
+    <div id="ph-live" style="margin-bottom:12px"></div>
+    <div class="ph-bar" id="ph-bar"></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:11px">
+      <span><span class="ph-dot" style="background:#4299e1"></span>Revenue/head</span>
+      <span><span class="ph-dot" style="background:#ed8936"></span>Variable cost/head</span>
+      <span><span class="ph-dot" style="background:#9f7aea"></span>Fixed cost/head</span>
+      <span><span class="ph-dot" style="background:#48bb78"></span>Net surplus/head</span>
+    </div>
+    <div class="chart-wrap" style="height:220px"><canvas id="ch-perhead"></canvas></div>
+    <p style="font-size:10px;color:#718096;margin-top:6px">💡 Fixed cost/head decreases as students increase → surplus/head grows. Variable cost/head stays flat. Derived from current 🏷️ tags.</p>
+  </div>
+
+  <div class="two-col">
+    <div class="card"><h3>Revenue & Surplus (฿M)</h3><div class="chart-wrap"><canvas id="ch-bars"></canvas></div></div>
+    <div class="card"><h3>2026 Fixed vs Variable Split</h3><div class="chart-wrap"><canvas id="ch-split"></canvas></div></div>
+  </div>
+  <div class="card"><h3>Cost by Category — 2025 vs 2026 (฿M)</h3><div class="chart-wrap"><canvas id="ch-cats"></canvas></div></div>
+</div>
+
+<!-- ═══════════════════════════ TAB 2: ACTUALS ═══════════════════════════ -->
+<div id="tab-actuals" class="tab">
+  <p class="sec-title">2025 Actuals — Source: Tab "สรุป"</p>
+  <div class="card">
+    <h3>Revenue</h3>
+    <table>
+      <thead><tr><th>#</th><th>รายการ</th><th class="num">นักเรียน</th><th class="num">฿</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>รวมประถม ป.2–6</td><td class="num">231,720</td><td class="num">34,758,000</td></tr>
+        <tr><td>2</td><td>รวมมัธยม ม.1–3</td><td class="num">150,874</td><td class="num">22,631,100</td></tr>
+        <tr class="cat-row"><td></td><td>Gross (@ ฿150/student)</td><td class="num">382,594</td><td class="num">57,389,100</td></tr>
+        <tr><td></td><td style="color:#718096">หัก VAT 7%</td><td></td><td class="num neg">(3,754,427)</td></tr>
+        <tr class="cat-row"><td></td><td>Net Revenue (ex-VAT)</td><td></td><td class="num">53,634,673</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Expenses — with current 🏷️ tags shown</h3>
+    <table id="act-table">
+      <thead><tr><th>#</th><th>รายการ</th><th class="num">฿ (2025)</th><th>Tag</th><th class="num">฿/Student</th></tr></thead>
+      <tbody id="act-tbody"></tbody>
+    </table>
+    <div style="margin-top:10px;font-size:11px;color:#718096">Tags are live — change them in the 🏷️ Cost Tags tab.</div>
+  </div>
+  <div class="card">
+    <h3>Staff Compensation (2025)</h3>
+    <table>
+      <thead><tr><th>รายการ</th><th class="num">฿/เดือน</th><th class="num">รวมปี (฿)</th></tr></thead>
+      <tbody>
+        <tr><td>พี่พจน์</td><td class="num">150,000</td><td class="num">1,800,000</td></tr>
+        <tr><td>พี่เจน</td><td class="num">130,000</td><td class="num">1,560,000</td></tr>
+        <tr><td>คุณยูมิ</td><td class="num">50,000</td><td class="num">600,000</td></tr>
+        <tr><td>ล่วงเวลา</td><td class="num">—</td><td class="num">43,029</td></tr>
+        <tr><td>Incentive</td><td class="num">—</td><td class="num">1,513,625</td></tr>
+        <tr><td>โบนัส</td><td class="num">—</td><td class="num">829,551</td></tr>
+        <tr><td>หัก deductions</td><td class="num">—</td><td class="num neg">(3,960,000)</td></tr>
+        <tr class="cat-row"><td>Net edu staff</td><td></td><td class="num">13,876,856</td></tr>
+        <tr><td style="color:#718096">Total payroll (gross)</td><td></td><td class="num" style="color:#718096">17,836,856</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB 3: COST TAGS ═══════════════════════════ -->
+<div id="tab-tags" class="tab">
+  <p class="sec-title">🏷️ Cost Tags — Toggle Fixed / Variable per Line Item</p>
+  <div class="hint">Click <strong>[Fixed]</strong> or <strong>[Variable]</strong> on any line to reclassify it. All tabs (Breakeven, Per Head, Forecast) update instantly. <em>Locked</em> items (✓) cannot be changed.</div>
+  <div class="card" style="padding:0" id="tag-list"></div>
+  <div class="tag-summary" id="tag-sum"></div>
+</div>
+
+<!-- ═══════════════════════════ TAB 4: FORECAST ═══════════════════════════ -->
+<div id="tab-forecast" class="tab">
+  <p class="sec-title">2026 Forecast — Per-category growth on fixed costs; variable costs auto-scale</p>
+  <div class="card">
+    <h3>Key Inputs</h3>
+    <div class="inp-row"><label>2026 Student Count</label><input type="number" id="fc-stu" value="400000" min="100000" max="700000" step="1000" oninput="updateForecast()"><span class="vd" id="fc-stu-lbl">400,000</span></div>
+    <div class="inp-row"><label>Registration Fee (฿)</label><input type="number" id="fc-fee" value="150" min="100" max="300" step="5" oninput="updateForecast()"></div>
+    <div class="inp-row"><label>Travel Award 2026 (฿)</label><input type="number" id="fc-travel" value="646000" min="0" max="5000000" step="10000" oninput="updateForecast()"><span class="vd" id="fc-travel-lbl">฿646,000</span></div>
+  </div>
+  <div class="card"><h3>Growth Rate Sliders (Fixed Items Only)</h3><div id="slider-area"></div></div>
+  <div class="card">
+    <h3>2026 Forecast Table</h3>
+    <table>
+      <thead><tr><th>Line Item</th><th>Tag</th><th class="num">2025 (฿)</th><th class="num">Growth / Rate</th><th class="num">2026 Forecast (฿)</th><th class="num">Change (฿)</th></tr></thead>
+      <tbody id="fc-tbody"></tbody>
+    </table>
+    <div style="margin-top:10px;padding:10px;background:#f0fff4;border-radius:8px;border:1px solid #9ae6b4;font-size:12px" id="fc-summary"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB 5: BREAKEVEN ═══════════════════════════ -->
+<div id="tab-breakeven" class="tab">
+  <p class="sec-title">⚖️ Breakeven — Driven by current 🏷️ tags</p>
+  <div class="be-box" id="be-baseline"></div>
+  <div class="card">
+    <h3>Override Parameters</h3>
+    <div class="inp-row"><label>Fee per Student (฿)</label><input type="number" id="be-fee" value="150" min="100" max="300" step="5" oninput="updateBE()"></div>
+    <div class="inp-row"><label>Variable Cost Override (฿/stu) <span style="font-size:9px;color:#a0aec0">0 = use tags</span></label><input type="number" id="be-vc-ov" value="0" min="0" max="150" step="0.01" oninput="updateBE()"></div>
+    <div class="inp-row"><label>Fixed Cost Override (฿) <span style="font-size:9px;color:#a0aec0">0 = use tags</span></label><input type="number" id="be-fc-ov" value="0" min="0" max="40000000" step="100000" oninput="updateBE()"></div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi"><label>Contribution Margin / Head</label><div class="v26" id="be-cm">—</div></div>
+    <div class="kpi orange"><label>Breakeven Students</label><div class="v26" id="be-be">—</div></div>
+    <div class="kpi green"><label>Margin of Safety</label><div class="v26" id="be-mos">—</div><div class="v25">@ 382,594 students (2025)</div></div>
+    <div class="kpi purple"><label>Operating Leverage</label><div class="v26" id="be-ol">—</div></div>
+  </div>
+  <div class="card">
+    <h3>Current Tag Split</h3>
+    <table id="be-split-table">
+      <thead><tr><th>Line Item</th><th>Tag</th><th class="num">Amount (฿)</th><th class="num">฿/Student</th></tr></thead>
+      <tbody id="be-tbody"></tbody>
+    </table>
+  </div>
+  <div class="card"><h3>Profit vs Student Count</h3><div class="chart-wrap"><canvas id="ch-be"></canvas></div></div>
+  <div class="card">
+    <h3>Sensitivity — Net Surplus (฿M) by Students × Fee</h3>
+    <div id="sens-wrap"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TAB 6: TRAVEL AWARD ═══════════════════════════ -->
+<div id="tab-travel" class="tab">
+  <p class="sec-title">✈️ Travel Award Upgrade — Asia → Europe</p>
+  <div class="hint">2025 actual: <strong>ฮอกไกโด (Hokkaido)</strong> — 17 pax × ฿38,000 = <strong>฿646,000</strong>. Find what it takes to fund a Europe trip.</div>
+  <div class="two-col">
+    <div class="card">
+      <h3>2025 Baseline (Asia)</h3>
+      <div class="inp-row"><label>Travelers (pax)</label><input type="number" id="tr-pax" value="17" min="1" max="50" oninput="updateTravel()"></div>
+      <div class="inp-row"><label>Asia cost/person (฿)</label><input type="number" id="tr-asia" value="38000" min="10000" max="200000" step="1000" oninput="updateTravel()"></div>
+      <div style="margin-top:6px;padding:8px;background:#ebf8ff;border-radius:6px"><div style="font-size:10px;color:#4a5568">Asia Total</div><div style="font-size:20px;font-weight:700;color:#2b6cb0" id="tr-asia-tot">฿646,000</div></div>
+    </div>
+    <div class="card">
+      <h3>2026 Target (Europe)</h3>
+      <div class="inp-row"><label>Europe cost/person (฿)</label><input type="number" id="tr-eu" value="120000" min="10000" max="500000" step="5000" oninput="updateTravel()"></div>
+      <div style="margin-top:6px;padding:8px;background:#fef3c7;border-radius:6px"><div style="font-size:10px;color:#4a5568">Europe Total</div><div style="font-size:20px;font-weight:700;color:#ed8936" id="tr-eu-tot">฿2,040,000</div></div>
+    </div>
+  </div>
+  <div class="travel-res"><div class="sub">Travel Award Budget Gap (Europe − Asia)</div><div class="big" id="tr-gap">—</div><div class="sub" id="tr-pct-lbl">—</div></div>
+  <div class="card">
+    <h3>2026 Context</h3>
+    <div class="inp-row"><label>2026 Student Count</label><input type="number" id="tr-stu" value="400000" min="100000" max="700000" step="1000" oninput="updateTravel()"></div>
+    <div class="inp-row"><label>Registration Fee (฿)</label><input type="number" id="tr-fee" value="150" min="100" max="300" step="5" oninput="updateTravel()"></div>
+    <div id="tr-surplus-box" style="margin-top:6px;padding:8px;background:#f0fff4;border-radius:6px;font-size:12px;color:#276749"></div>
+  </div>
+  <div class="card">
+    <h3>Funding Paths</h3>
+    <table><thead><tr><th>Path</th><th class="num">Required Change</th><th class="num">YoY %</th><th>Note</th></tr></thead><tbody id="tr-paths"></tbody></table>
+    <div class="chart-wrap" style="height:200px;margin-top:12px"><canvas id="ch-travel"></canvas></div>
+  </div>
+</div>
+
+<footer>TEDET 2026 Dashboard — "สรุป" tab, สรุป_ค่าใช้จ่าย TEDET 2025.xlsx — May 2026</footer>
+
+<script>
+// ═══════════════ DATA ═══════════════
+const STU_2025 = 382594;
+const B = { exp:40702802.39, rev:53634672.90, surplus:12931870.50, surplusAdj:13481870.50, students:STU_2025, fee:150, gross:57389100, vat:3754427.10 };
+
+// LINE_ITEMS: source of truth for fixed/variable classification
+// tag: 'fixed' | 'variable' | 'onetime'
+// locked: cannot be toggled by user
+// vcRate: explicit per-student rate (only for locked variable items)
+// For unlocked variable items: implied rate = amt / STU_2025
+const LINE_ITEMS = [
+  // CAT 1 — School & Prize
+  {id:'1a',cat:1,catName:'Cat 1 — School & Prize',name:'ค่าเกียรติบัตร',eng:'Certificates',amt:251759.20,tag:'fixed'},
+  {id:'1b',cat:1,catName:'Cat 1 — School & Prize',name:'โล่อครีลิค',eng:'Acrylic Trophies',amt:136500.00,tag:'fixed'},
+  {id:'1c',cat:1,catName:'Cat 1 — School & Prize',name:'กรอบรูป',eng:'Picture Frames',amt:183231.21,tag:'fixed'},
+  {id:'1d',cat:1,catName:'Cat 1 — School & Prize',name:'ค่าอากร+นำเข้า',eng:'Import Duties',amt:154604.00,tag:'fixed'},
+  {id:'1e',cat:1,catName:'Cat 1 — School & Prize',name:'ค่าเหรียญรางวัล Ireh',eng:'Ireh Medals',amt:384382.175,tag:'fixed'},
+  // CAT 2 — Foreign Exam
+  {id:'2a',cat:2,catName:'Cat 2 — Foreign Exam Fees',name:'ค่าข้อสอบวิทย์+คณิต',eng:'Sci+Math Exam License',amt:559122.09,tag:'fixed'},
+  {id:'2b',cat:2,catName:'Cat 2 — Foreign Exam Fees',name:'ค่าที่ปรึกษา+ค่าแปล',eng:'Consultant & Translation',amt:128000.00,tag:'fixed'},
+  // CAT 3 — Exam Marking
+  {id:'3a',cat:3,catName:'Cat 3 — Exam Marking',name:'ค่าตรวจข้อสอบมูลนิธิทีเด็ด',eng:'Foundation Exam Marking',amt:840000.00,tag:'fixed'},
+  // CAT 4 — Operations
+  {id:'4a',cat:4,catName:'Cat 4 — Operational',name:'ค่าดำเนินงานอื่น ๆ',eng:'Operational Costs',amt:66703.27,tag:'fixed'},
+  // CAT 5 — Shipping (scales with volume → variable)
+  {id:'5a',cat:5,catName:'Cat 5 — Shipping & Logistics',name:'ค่าส่งข้อสอบ',eng:'Exam Delivery',amt:537675.56,tag:'variable'},
+  {id:'5b',cat:5,catName:'Cat 5 — Shipping & Logistics',name:'ค่าส่งใบสมัคร',eng:'Application Delivery',amt:90706.00,tag:'variable'},
+  {id:'5c',cat:5,catName:'Cat 5 — Shipping & Logistics',name:'ค่าจัดส่ง Cer+สื่อ TEDET',eng:'Cert & Media Delivery',amt:91153.00,tag:'variable'},
+  // CAT 6 — Exam Papers (mix)
+  {id:'6a',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ใบสมัคร',eng:'Application Forms',amt:262500.00,tag:'variable'},
+  {id:'6b',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ป้ายไวนิล',eng:'Vinyl Banners',amt:171000.00,tag:'fixed'},
+  {id:'6c',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'กระดาษคำตอบ OMR',eng:'OMR Answer Sheets',amt:512000.00,tag:'variable'},
+  {id:'6d',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ค่าเช่าเครื่องตรวจ',eng:'Scanner Machine Rental',amt:200000.00,tag:'fixed'},
+  {id:'6e',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ซองขาวเจาะรู+ซองข้อสอบ',eng:'Envelopes',amt:187200.00,tag:'variable'},
+  {id:'6f',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ข้อสอบคณิตฯ',eng:'Math Exam Papers',amt:434010.00,tag:'variable'},
+  {id:'6g',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'ข้อสอบวิทย์ฯ',eng:'Science Exam Papers',amt:799400.00,tag:'variable'},
+  {id:'6h',cat:6,catName:'Cat 6 — Exam Papers & Reports',name:'กล่อง TEDET',eng:'TEDET Boxes',amt:58900.00,tag:'variable'},
+  // CAT 7 — Staff Incentive (locked variable — explicit rate)
+  {id:'7a',cat:7,catName:'Cat 7 — Staff Incentive',name:'ค่า Incentive เจ้าหน้าที่',eng:'Staff Incentive',amt:451400.00,tag:'variable',locked:true,vcRate:1.18},
+  // One-time (locked)
+  {id:'7x',cat:'7x',catName:'One-time',name:'POCKET MONEY',eng:'Pocket Money (one-time)',amt:550000.00,tag:'onetime',locked:true},
+  // Travel Award
+  {id:'7t',cat:'7t',catName:'Travel Award',name:'ค่าทัวร์ฮอกไกโด',eng:'Travel Award — Hokkaido',amt:646000.00,tag:'fixed'},
+  // CAT 8 — Exam Admin (locked variable — explicit rate)
+  {id:'8a',cat:8,catName:'Cat 8 — Exam Admin',name:'ค่าจัดสอบ ค่าดำเนินการ',eng:'Exam Administration',amt:19129700.00,tag:'variable',locked:true,vcRate:50},
+  // CAT 9 — Salaries (fixed)
+  {id:'9a',cat:9,catName:'Cat 9 — Salaries & Bonuses',name:'เงินเดือน+โบนัส edu staff',eng:'Salaries & Bonuses (edu)',amt:13876855.89,tag:'fixed'},
+];
+
+// Per-category growth rates for forecast sliders (applies to fixed items only)
+const CAT_GR = {1:5,2:5,3:5,4:3,5:5,6:5,7:0,'7t':0,8:0,9:8};
+
+// ═══════════════ UTILS ═══════════════
+const fmtB = (n,d=0) => '฿'+(+n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtN = n => (+n).toLocaleString('en-US');
+const pctOf = (a,b) => b ? ((a-b)/Math.abs(b)*100) : 0;
+
+function vcRate(item) { return item.vcRate !== undefined ? item.vcRate : item.amt / STU_2025; }
+
+function getTagSplit() {
+  let fixedTotal=0, vcTotal=0;
+  const fixedItems=[], varItems=[];
+  for(const it of LINE_ITEMS) {
+    if(it.tag==='onetime') continue;
+    if(it.tag==='fixed')    { fixedTotal+=it.amt; fixedItems.push(it); }
+    else if(it.tag==='variable') { vcTotal+=vcRate(it); varItems.push(it); }
+  }
+  return {fixedTotal, vcTotal, fixedItems, varItems};
+}
+
+function compute26(stu, fee, fcGrPct, travelAmt) {
+  let fixedExp=0, varExp=0;
+  for(const it of LINE_ITEMS) {
+    if(it.tag==='onetime') continue;
+    if(it.id==='7t') { fixedExp += travelAmt; continue; }
+    if(it.tag==='fixed')    { fixedExp += it.amt * (1 + (CAT_GR[it.cat]||fcGrPct)/100); }
+    else if(it.tag==='variable') { varExp += vcRate(it)*stu; }
+  }
+  const totalExp=fixedExp+varExp;
+  const gross=stu*fee, vat=gross*7/107, rev=gross-vat;
+  return {fixedExp,varExp,totalExp,gross,vat,rev,surplus:rev-totalExp};
+}
+
+// ═══════════════ TAB SWITCH ═══════════════
+function showTab(id,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ═══════════════ CHARTS ═══════════════
+const charts={};
+function mkChart(id,cfg){
+  if(charts[id]) charts[id].destroy();
+  const c=document.getElementById(id); if(!c) return;
+  charts[id]=new Chart(c,cfg);
+}
+
+function setDelta(elId, v26, v25, invertColor=false) {
+  const el=document.getElementById(elId); if(!el) return;
+  const d=v26-v25, p=pctOf(v26,v25);
+  el.textContent=(d>=0?'+':'')+fmtB(d)+' ('+(p>=0?'+':'')+p.toFixed(1)+'%)';
+  const good = invertColor ? d<=0 : d>=0;
+  el.className='delta '+(good?'up':'dn');
+}
+function setDeltaStr(elId,txt,isGood){
+  const el=document.getElementById(elId); if(!el) return;
+  el.textContent=txt; el.className='delta '+(isGood?'up':'dn');
+}
+
+// ═══════════════ TAB 1: OVERVIEW ═══════════════
+function updateAll() {
+  const stu    = +document.getElementById('ov-stu').value||382594;
+  const fee    = +document.getElementById('ov-fee').value||150;
+  const fcgr   = +document.getElementById('ov-fcgr').value||5;
+  const travel = +document.getElementById('ov-travel').value||646000;
+
+  document.getElementById('ov-stu-lbl').textContent   = fmtN(stu);
+  document.getElementById('ov-fee-lbl').textContent    = '฿'+fee;
+  document.getElementById('ov-fcgr-lbl').textContent   = fcgr+'%';
+  document.getElementById('ov-travel-lbl').textContent = fmtB(travel);
+  const stuPct = pctOf(stu,B.students);
+  document.getElementById('ov-stu-pct').textContent = (stuPct>=0?'+':'')+stuPct.toFixed(1)+'% vs 2025';
+
+  const r = compute26(stu,fee,fcgr,travel);
+  const split = getTagSplit();
+
+  // KPIs
+  document.getElementById('k-stu').textContent = fmtN(stu);
+  setDeltaStr('k-stu-d', (stuPct>=0?'+':'')+stuPct.toFixed(1)+'% vs 2025', stuPct>=0);
+  document.getElementById('k-rev').textContent = fmtB(r.rev);
+  setDelta('k-rev-d', r.rev, B.rev);
+  document.getElementById('k-exp').textContent = fmtB(r.totalExp);
+  setDelta('k-exp-d', r.totalExp, B.exp, true);
+  document.getElementById('k-sur').textContent = fmtB(r.surplus);
+  setDelta('k-sur-d', r.surplus, B.surplus);
+
+  const cps26=r.totalExp/stu, cps25=B.exp/B.students;
+  document.getElementById('k-cps').textContent='฿'+cps26.toFixed(2);
+  setDeltaStr('k-cps-d',(cps26>=cps25?'+':'')+'฿'+(cps26-cps25).toFixed(2)+' ('+(pctOf(cps26,cps25)>=0?'+':'')+pctOf(cps26,cps25).toFixed(1)+'%)',cps26<=cps25);
+
+  const sph26=r.surplus/stu, sph25=B.surplus/B.students;
+  document.getElementById('k-sph').textContent='฿'+sph26.toFixed(2);
+  setDeltaStr('k-sph-d',(sph26>=sph25?'+':'')+'฿'+(sph26-sph25).toFixed(2)+' ('+(pctOf(sph26,sph25)>=0?'+':'')+pctOf(sph26,sph25).toFixed(1)+'%)',sph26>=sph25);
+
+  const mgn26=r.surplus/r.rev*100, mgn25=B.surplus/B.rev*100;
+  document.getElementById('k-mgn').textContent=mgn26.toFixed(1)+'%';
+  setDeltaStr('k-mgn-d',(mgn26>=mgn25?'+':'')+( mgn26-mgn25).toFixed(1)+'pp',mgn26>=mgn25);
+  document.getElementById('k-grev').textContent=fmtB(r.gross);
+  setDelta('k-grev-d',r.gross,B.gross);
+
+  // PER HEAD
+  const revPH = fee * 100/107;         // net of VAT per head
+  const vcPH  = split.vcTotal;          // variable cost per head (constant)
+  const cmPH  = revPH - vcPH;          // contribution margin per head
+  const fixPH = r.fixedExp / stu;       // fixed cost per head (decreases with stu)
+  const surPH = r.surplus / stu;        // net surplus per head
+
+  const phLive = document.getElementById('ph-live');
+  phLive.innerHTML = `
+    <table style="width:100%;font-size:12px">
+      <tr>
+        <td><span class="ph-dot" style="background:#4299e1"></span>Revenue/head (net VAT)</td>
+        <td class="num"><strong>฿${revPH.toFixed(2)}</strong></td>
+        <td style="padding-left:24px"><span class="ph-dot" style="background:#9f7aea"></span>Fixed cost/head <span style="font-size:10px;color:#718096">@ ${fmtN(stu)} students</span></td>
+        <td class="num" style="color:#9f7aea"><strong>฿${fixPH.toFixed(2)}</strong> <span style="font-size:10px">(↓ as students ↑)</span></td>
+      </tr>
+      <tr>
+        <td><span class="ph-dot" style="background:#ed8936"></span>Variable cost/head</td>
+        <td class="num" style="color:#ed8936"><strong>฿${vcPH.toFixed(2)}</strong></td>
+        <td style="padding-left:24px"><span class="ph-dot" style="background:#48bb78"></span>Net surplus/head</td>
+        <td class="num" style="color:${surPH>=0?'#48bb78':'#f56565'}"><strong>฿${surPH.toFixed(2)}</strong>${surPH>=B.surplus/B.students?' ▲':' ▼'} vs ฿${(B.surplus/B.students).toFixed(2)} (2025)</td>
+      </tr>
+      <tr>
+        <td><span class="ph-dot" style="background:#667eea"></span>Contribution margin/head</td>
+        <td class="num" style="color:#667eea"><strong>฿${cmPH.toFixed(2)}</strong></td>
+        <td style="padding-left:24px"><span style="font-size:10px;color:#718096">Total cost/head</span></td>
+        <td class="num" style="color:#718096">฿${(vcPH+fixPH).toFixed(2)}</td>
+      </tr>
+    </table>`;
+
+  // Visual bar (revenue = 100% width, segments proportional)
+  const bar = document.getElementById('ph-bar');
+  const total = revPH;
+  const vcW   = Math.max(1,(vcPH/total*100));
+  const fixW  = Math.max(1,(fixPH/total*100));
+  const surW  = Math.max(1,(surPH/total*100));
+  bar.innerHTML=`
+    <div class="ph-seg" style="width:${vcW}%;background:#ed8936">VC ฿${vcPH.toFixed(1)}</div>
+    <div class="ph-seg" style="width:${fixW}%;background:#9f7aea">Fix ฿${fixPH.toFixed(1)}</div>
+    <div class="ph-seg" style="width:${surW}%;background:#48bb78">Surplus ฿${surPH.toFixed(1)}</div>`;
+
+  // Per-head line chart: surplus/head vs student count
+  const stus=[150000,200000,250000,300000,350000,382594,400000,450000,500000,550000,600000];
+  const surPhArr = stus.map(s => {
+    const rr=compute26(s,fee,fcgr,travel);
+    return +(rr.surplus/s).toFixed(2);
+  });
+  const fixPhArr = stus.map(s => {
+    const rr=compute26(s,fee,fcgr,travel);
+    return +(rr.fixedExp/s).toFixed(2);
+  });
+  mkChart('ch-perhead',{type:'line',data:{
+    labels:stus.map(s=>fmtN(s)),
+    datasets:[
+      {label:'Net Surplus/Head (฿)',data:surPhArr,borderColor:'#48bb78',backgroundColor:'rgba(72,187,120,.1)',fill:true,tension:.3,pointRadius:3},
+      {label:'Fixed Cost/Head (฿)',data:fixPhArr,borderColor:'#9f7aea',backgroundColor:'rgba(159,122,234,.08)',fill:true,tension:.3,pointRadius:3,borderDash:[4,3]},
+      {label:'Variable Cost/Head (฿)',data:stus.map(()=>+vcPH.toFixed(2)),borderColor:'#ed8936',borderDash:[6,3],pointRadius:0},
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'},tooltip:{mode:'index'}},scales:{y:{ticks:{callback:v=>'฿'+v}}}}
+  });
+
+  // Bar chart
+  mkChart('ch-bars',{type:'bar',data:{
+    labels:['Gross Rev','Net Rev','Expenses','Surplus'],
+    datasets:[
+      {label:'2025',data:[B.gross/1e6,B.rev/1e6,B.exp/1e6,B.surplus/1e6].map(v=>+v.toFixed(2)),backgroundColor:'rgba(59,130,246,.5)',borderColor:'#3b82f6',borderWidth:1.5},
+      {label:'2026',data:[r.gross/1e6,r.rev/1e6,r.totalExp/1e6,r.surplus/1e6].map(v=>+v.toFixed(2)),backgroundColor:'rgba(16,185,129,.5)',borderColor:'#10b981',borderWidth:1.5}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{ticks:{callback:v=>'฿'+v+'M'}}}}
+  });
+
+  mkChart('ch-split',{type:'doughnut',data:{
+    labels:['Fixed (tagged)','Variable (tagged)'],
+    datasets:[{data:[r.fixedExp,r.varExp].map(v=>+v.toFixed(0)),backgroundColor:['#9f7aea','#ed8936'],borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>' '+fmtB(c.raw)}}}}
+  });
+
+  // Category bar chart — group by cat
+  const catGroups={};
+  for(const it of LINE_ITEMS) {
+    if(it.tag==='onetime') continue;
+    const k = it.catName;
+    if(!catGroups[k]) catGroups[k]={amt25:0,amt26:0};
+    catGroups[k].amt25 += it.amt;
+    const r2=compute26(stu,fee,fcgr,travel);
+    // Use per-item 2026 value
+    if(it.id==='7t') catGroups[k].amt26 += travel;
+    else if(it.tag==='fixed') catGroups[k].amt26 += it.amt*(1+(CAT_GR[it.cat]||fcgr)/100);
+    else catGroups[k].amt26 += vcRate(it)*stu;
+  }
+  const catK=Object.keys(catGroups);
+  mkChart('ch-cats',{type:'bar',data:{
+    labels:catK.map(k=>k.replace('Cat ','').substring(0,18)),
+    datasets:[
+      {label:'2025',data:catK.map(k=>+(catGroups[k].amt25/1e6).toFixed(2)),backgroundColor:'rgba(59,130,246,.5)',borderColor:'#3b82f6',borderWidth:1},
+      {label:'2026',data:catK.map(k=>+(catGroups[k].amt26/1e6).toFixed(2)),backgroundColor:'rgba(16,185,129,.5)',borderColor:'#10b981',borderWidth:1}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{ticks:{maxRotation:40}},y:{ticks:{callback:v=>'฿'+v+'M'}}}}
+  });
+
+  // Sync other tabs
+  document.getElementById('fc-stu').value = stu;
+  document.getElementById('fc-fee').value = fee;
+  document.getElementById('fc-travel').value = travel;
+  updateForecast();
+  updateActualsTable();
+  updateBE();
+  saveState();
+}
+
+// ═══════════════ TAB 2: ACTUALS TABLE ═══════════════
+function updateActualsTable() {
+  const tbody = document.getElementById('act-tbody'); if(!tbody) return;
+  tbody.innerHTML='';
+  let lastCat='';
+  for(const it of LINE_ITEMS) {
+    if(it.catName!==lastCat) {
+      const hdr=document.createElement('tr');
+      hdr.className='cat-row';
+      hdr.innerHTML=`<td colspan="5" style="padding-left:8px">${it.catName}</td>`;
+      tbody.appendChild(hdr);
+      lastCat=it.catName;
+    }
+    const tr=document.createElement('tr');
+    tr.className='sub-row';
+    const tagBadge = it.tag==='fixed'?'<span class="badge b-fix">Fixed</span>':it.tag==='variable'?'<span class="badge b-var">Variable</span>':'<span class="badge b-one">One-time</span>';
+    const rate = it.tag==='variable' ? '฿'+vcRate(it).toFixed(4)+'/stu' : it.tag==='onetime' ? '—' : '—';
+    tr.innerHTML=`<td></td><td>${it.name} <span style="font-size:10px;color:#a0aec0">${it.eng}</span></td><td class="num">${fmtN(it.amt)}</td><td>${tagBadge}</td><td class="num" style="color:#718096">${rate}</td>`;
+    tbody.appendChild(tr);
+  }
+  // Totals
+  const split=getTagSplit();
+  const totTr=document.createElement('tr');
+  totTr.className='cat-row'; totTr.style='background:#fef2f2';
+  totTr.innerHTML=`<td colspan="2">Total Expenses</td><td class="num">${fmtN(B.exp)}</td><td></td><td></td>`;
+  tbody.appendChild(totTr);
+  const surTr=document.createElement('tr');
+  surTr.innerHTML=`<td colspan="2" style="color:#276749">Net Surplus</td><td class="num pos">${fmtN(B.surplus)}</td><td colspan="2" style="font-size:10px;color:#718096">Revenue ฿${fmtN(B.rev)} − Exp ฿${fmtN(B.exp)}</td>`;
+  tbody.appendChild(surTr);
+}
+
+// ═══════════════ TAB 3: COST TAGS ═══════════════
+function buildTagUI() {
+  const list=document.getElementById('tag-list'); if(!list) return;
+  list.innerHTML='';
+  let lastCat='';
+  for(const it of LINE_ITEMS) {
+    if(it.catName!==lastCat) {
+      const hdr=document.createElement('div');
+      hdr.className='cat-header';
+      hdr.innerHTML=`<span>${it.catName}</span>`;
+      list.appendChild(hdr);
+      lastCat=it.catName;
+    }
+    const row=document.createElement('div');
+    row.className='tag-row';
+    const rateStr = it.tag==='variable' ? '฿'+vcRate(it).toFixed(4)+'/stu' : '';
+
+    if(it.locked) {
+      const tagBadge = it.tag==='onetime'?'<span class="badge b-one">One-time ✓ locked</span>':it.tag==='variable'?'<span class="badge b-var">Variable ✓ locked</span>':'<span class="badge b-fix">Fixed ✓ locked</span>';
+      row.innerHTML=`
+        <div class="item-name">${it.name}<br><span class="item-eng">${it.eng}</span></div>
+        <div class="item-amt">${fmtN(it.amt)}</div>
+        <div class="item-rate">${rateStr}</div>
+        ${tagBadge}`;
+    } else {
+      row.innerHTML=`
+        <div class="item-name">${it.name}<br><span class="item-eng">${it.eng}</span></div>
+        <div class="item-amt">${fmtN(it.amt)}</div>
+        <div class="item-rate" id="tr-rate-${it.id}">${rateStr}</div>
+        <div class="tag-btn">
+          <button id="tbf-${it.id}" onclick="setTag('${it.id}','fixed')" class="${it.tag==='fixed'?'active-fix':''}">Fixed</button>
+          <button id="tbv-${it.id}" onclick="setTag('${it.id}','variable')" class="${it.tag==='variable'?'active-var':''}">Variable</button>
+        </div>`;
+    }
+    list.appendChild(row);
+  }
+  updateTagSummary();
+}
+
+function setTag(id, newTag) {
+  const it = LINE_ITEMS.find(x=>x.id===id);
+  if(!it || it.locked) return;
+  it.tag = newTag;
+  // Update button styles
+  const bf=document.getElementById('tbf-'+id), bv=document.getElementById('tbv-'+id);
+  if(bf) { bf.className = newTag==='fixed'?'active-fix':''; }
+  if(bv) { bv.className = newTag==='variable'?'active-var':''; }
+  // Update rate display
+  const rateEl=document.getElementById('tr-rate-'+id);
+  if(rateEl) rateEl.textContent = newTag==='variable'?'฿'+vcRate(it).toFixed(4)+'/stu':'';
+  updateTagSummary();
+  updateAll();  // updateAll calls saveState at the end
+}
+
+function updateTagSummary() {
+  const split=getTagSplit();
+  const cm = 150*(100/107) - split.vcTotal;
+  const be = cm>0 ? Math.ceil(split.fixedTotal/cm) : Infinity;
+  const mos = cm>0 ? ((STU_2025-be)/STU_2025*100) : 0;
+  document.getElementById('tag-sum').innerHTML=`
+    <strong>📊 Current Tag Summary</strong><br>
+    <table style="width:100%;margin-top:8px;font-size:12px">
+      <tr><td>Total Fixed Cost</td><td class="num"><strong>${fmtB(split.fixedTotal)}</strong></td>
+          <td style="padding-left:20px">Variable Cost/Head</td><td class="num"><strong>฿${split.vcTotal.toFixed(4)}</strong></td></tr>
+      <tr><td>Contribution Margin/Head</td><td class="num" style="color:#2b6cb0"><strong>฿${cm.toFixed(2)}</strong></td>
+          <td style="padding-left:20px">Breakeven Students</td><td class="num" style="color:#ed8936"><strong>${be===Infinity?'∞':fmtN(be)}</strong></td></tr>
+      <tr><td>Margin of Safety (@ 382,594)</td><td class="num" style="color:#48bb78"><strong>${mos.toFixed(1)}%</strong></td>
+          <td style="padding-left:20px">Fixed items tagged</td><td class="num">${split.fixedItems.length} items</td></tr>
+    </table>
+    <p style="font-size:10px;color:#718096;margin-top:6px">Variable items: ${split.varItems.map(x=>x.eng).join(', ')}</p>`;
+}
+
+// ═══════════════ TAB 4: FORECAST ═══════════════
+function buildSliders() {
+  const area=document.getElementById('slider-area'); if(!area) return;
+  area.innerHTML='';
+  const done=new Set();
+  for(const it of LINE_ITEMS) {
+    if(it.tag!=='fixed'||it.locked||done.has(it.cat)) continue;
+    done.add(it.cat);
+    const row=document.createElement('div'); row.className='inp-row';
+    const gr=CAT_GR[it.cat]||0;
+    row.innerHTML=`<label style="min-width:200px">${it.catName}</label>
+      <input type="range" id="sl-${it.cat}" min="-10" max="30" step="1" value="${gr}" oninput="onSlide(this,'${it.cat}')">
+      <span class="vd" id="sl-v-${it.cat}">${gr}%</span>`;
+    area.appendChild(row);
+  }
+  // Cat 9 always fixed
+  if(!done.has(9)) {
+    const row=document.createElement('div'); row.className='inp-row';
+    row.innerHTML=`<label style="min-width:200px">Cat 9 — Salaries & Bonuses</label>
+      <input type="range" id="sl-9" min="-10" max="30" step="1" value="${CAT_GR[9]}" oninput="onSlide(this,'9')">
+      <span class="vd" id="sl-v-9">${CAT_GR[9]}%</span>`;
+    area.appendChild(row);
+  }
+}
+
+function onSlide(el,cat) {
+  CAT_GR[+cat!==+cat?cat:+cat]=+el.value;
+  document.getElementById('sl-v-'+cat).textContent=el.value+'%';
+  updateForecast();
+  saveState();
+}
+
+function updateForecast() {
+  const stu    = +document.getElementById('fc-stu').value||400000;
+  const fee    = +document.getElementById('fc-fee').value||150;
+  const travel = +document.getElementById('fc-travel').value||646000;
+  document.getElementById('fc-stu-lbl').textContent    = fmtN(stu);
+  document.getElementById('fc-travel-lbl').textContent = fmtB(travel);
+
+  const tbody=document.getElementById('fc-tbody'); if(!tbody) return;
+  tbody.innerHTML='';
+  let lastCat='', tot25=0, tot26=0;
+
+  for(const it of LINE_ITEMS) {
+    if(it.catName!==lastCat) {
+      const hdr=document.createElement('tr'); hdr.className='cat-row';
+      hdr.innerHTML=`<td colspan="6">${it.catName}</td>`;
+      tbody.appendChild(hdr);
+      lastCat=it.catName;
+    }
+    const tr=document.createElement('tr'); tr.className='sub-row';
+    let amt26=0, grLabel='—';
+    if(it.tag==='onetime') {
+      tr.innerHTML=`<td>${it.name}</td><td><span class="badge b-one">One-time</span></td><td class="num">${fmtN(it.amt)}</td><td class="num">—</td><td class="num" style="color:#a0aec0">Excluded</td><td class="num">—</td>`;
+    } else {
+      if(it.id==='7t')             { amt26=travel; grLabel='Manual'; }
+      else if(it.tag==='fixed')    { const gr=CAT_GR[it.cat]||0; amt26=it.amt*(1+gr/100); grLabel=(gr>=0?'+':'')+gr+'%'; }
+      else if(it.tag==='variable') { amt26=vcRate(it)*stu; grLabel='฿'+vcRate(it).toFixed(3)+' × '+fmtN(stu); }
+      const diff=amt26-it.amt, cls=diff>=0?'pos':'neg';
+      tr.innerHTML=`<td>${it.name}</td><td>${it.tag==='fixed'?'<span class="badge b-fix">Fixed</span>':'<span class="badge b-var">Variable</span>'}</td><td class="num">${fmtN(it.amt)}</td><td class="num">${grLabel}</td><td class="num"><strong>${fmtN(amt26)}</strong></td><td class="num ${cls}">${diff>=0?'+':''}${fmtN(diff)}</td>`;
+      tot25+=it.amt; tot26+=amt26;
+    }
+    tbody.appendChild(tr);
+  }
+
+  const totTr=document.createElement('tr'); totTr.style='background:#e2e8f0;font-weight:700';
+  const totD=tot26-tot25;
+  totTr.innerHTML=`<td colspan="2">Total Expenses</td><td class="num">${fmtN(tot25)}</td><td></td><td class="num">${fmtN(tot26)}</td><td class="num ${totD>=0?'pos':'neg'}">${totD>=0?'+':''}${fmtN(totD)}</td>`;
+  tbody.appendChild(totTr);
+
+  const gross=stu*fee, vat=gross*7/107, rev=gross-vat, sur=rev-tot26;
+  const surD=sur-B.surplus;
+  document.getElementById('fc-summary').innerHTML=
+    `Students: <strong>${fmtN(stu)}</strong> (${(pctOf(stu,B.students)>=0?'+':'')+pctOf(stu,B.students).toFixed(1)}% vs 2025) &nbsp;|&nbsp; `+
+    `Revenue: <strong>${fmtB(rev)}</strong> &nbsp;|&nbsp; Expenses: <strong>${fmtB(tot26)}</strong> &nbsp;|&nbsp; `+
+    `Net Surplus: <strong style="color:${sur>=0?'#276749':'#c53030'}">${fmtB(sur)}</strong> (${surD>=0?'+':''}${fmtB(surD)} vs 2025) &nbsp;|&nbsp; `+
+    `Surplus/Head: <strong>฿${(sur/stu).toFixed(2)}</strong>`;
+}
+
+// ═══════════════ TAB 5: BREAKEVEN ═══════════════
+function updateBE() {
+  const split  = getTagSplit();
+  const fee    = +document.getElementById('be-fee').value||150;
+  const vcOv   = +document.getElementById('be-vc-ov').value||0;
+  const fcOv   = +document.getElementById('be-fc-ov').value||0;
+
+  const vc     = vcOv>0 ? vcOv : split.vcTotal;
+  const fc     = fcOv>0 ? fcOv : split.fixedTotal;
+  const revPH  = fee*100/107;
+  const cm     = revPH - vc;
+  const be     = cm>0 ? Math.ceil(fc/cm) : Infinity;
+  const mos    = cm>0 ? ((STU_2025-be)/STU_2025*100) : 0;
+  const ol     = cm>0 ? ((revPH-vc)*STU_2025/((revPH-vc)*STU_2025-fc)).toFixed(2) : '—';
+
+  document.getElementById('be-baseline').innerHTML=
+    `<strong>From current 🏷️ tags:</strong> Fixed = ${fmtB(split.fixedTotal)} | Variable = ฿${split.vcTotal.toFixed(2)}/head | Revenue/head (net VAT) = ฿${revPH.toFixed(2)} | CM = ฿${(revPH-split.vcTotal).toFixed(2)} | BE = ${cm>0?fmtN(Math.ceil(split.fixedTotal/(revPH-split.vcTotal))):'-'} students`;
+
+  document.getElementById('be-cm').textContent  = '฿'+cm.toFixed(2);
+  document.getElementById('be-be').textContent  = be===Infinity?'∞':fmtN(be);
+  document.getElementById('be-mos').textContent = mos.toFixed(1)+'%';
+  document.getElementById('be-ol').textContent  = ol+'x';
+
+  // Split table
+  const beTbody=document.getElementById('be-tbody'); if(beTbody) {
+    beTbody.innerHTML='';
+    for(const it of split.fixedItems) {
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${it.name} <span style="font-size:10px;color:#718096">${it.eng}</span></td><td><span class="badge b-fix">Fixed</span></td><td class="num">${fmtN(it.amt)}</td><td class="num">฿${(it.amt/STU_2025).toFixed(2)}/stu</td>`;
+      beTbody.appendChild(tr);
+    }
+    const ftot=document.createElement('tr'); ftot.className='cat-row';
+    ftot.innerHTML=`<td>Total Fixed</td><td></td><td class="num">${fmtN(fc)}</td><td class="num">฿${(fc/STU_2025).toFixed(2)}/stu</td>`;
+    beTbody.appendChild(ftot);
+    for(const it of split.varItems) {
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${it.name} <span style="font-size:10px;color:#718096">${it.eng}</span></td><td><span class="badge b-var">Variable</span></td><td class="num">${fmtN(it.amt)}</td><td class="num">฿${vcRate(it).toFixed(4)}/stu</td>`;
+      beTbody.appendChild(tr);
+    }
+    const vtot=document.createElement('tr'); vtot.className='cat-row';
+    vtot.innerHTML=`<td>Total Variable Rate</td><td></td><td class="num">—</td><td class="num">฿${vc.toFixed(4)}/stu</td>`;
+    beTbody.appendChild(vtot);
+  }
+
+  const stus=[100000,150000,200000,250000,300000,350000,400000,450000,500000,550000,600000];
+  mkChart('ch-be',{type:'line',data:{
+    labels:stus.map(fmtN),
+    datasets:[
+      {label:'Net Surplus (฿M)',data:stus.map(s=>(+((revPH-vc)*s - fc)/1e6).toFixed(2)),borderColor:'#2b6cb0',backgroundColor:'rgba(43,108,176,.1)',fill:true,tension:.3,pointRadius:3},
+      {label:'2025 Actual',data:stus.map(()=>+(B.surplus/1e6).toFixed(2)),borderColor:'#ed8936',borderDash:[6,4],pointRadius:0},
+      {label:'Breakeven',data:stus.map(()=>0),borderColor:'#f56565',borderDash:[3,3],pointRadius:0}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{ticks:{callback:v=>'฿'+v.toFixed(1)+'M'}}}}
+  });
+
+  const fees=[130,140,150,160,170];
+  const stusS=[250000,300000,350000,382594,420000,480000];
+  let html='<table><thead><tr><th style="background:#f3e8ff">Students ↓ / Fee →</th>';
+  fees.forEach(f=>html+=`<th class="num" style="background:#f3e8ff">฿${f}</th>`);
+  html+='</tr></thead><tbody>';
+  stusS.forEach(s=>{
+    html+=`<tr><td>${fmtN(s)}${s===B.students?' ⭐':''}</td>`;
+    fees.forEach(f=>{
+      const r2=f*100/107, sur2=((r2-vc)*s - fc)/1e6;
+      const bg=sur2<0?'#fed7d7':sur2>15?'#c6f6d5':sur2>8?'#e6fffa':'#fff';
+      html+=`<td class="num" style="background:${bg}">${sur2.toFixed(1)}M</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('sens-wrap').innerHTML=html;
+}
+
+// ═══════════════ TAB 6: TRAVEL AWARD ═══════════════
+function updateTravel() {
+  const pax=+document.getElementById('tr-pax').value||17;
+  const asiaP=+document.getElementById('tr-asia').value||38000;
+  const euP=+document.getElementById('tr-eu').value||120000;
+  const stu=+document.getElementById('tr-stu').value||400000;
+  const fee=+document.getElementById('tr-fee').value||150;
+
+  const asiaT=pax*asiaP, euT=pax*euP, gap=euT-asiaT;
+  const gapPct=(gap/asiaT*100).toFixed(1);
+  document.getElementById('tr-asia-tot').textContent=fmtB(asiaT);
+  document.getElementById('tr-eu-tot').textContent=fmtB(euT);
+  document.getElementById('tr-gap').textContent=fmtB(gap);
+  document.getElementById('tr-pct-lbl').textContent=`+${gapPct}% more than Asia baseline`;
+
+  const split=getTagSplit();
+  const gross26=stu*fee, vat26=gross26*7/107, rev26=gross26-vat26;
+  const fixedEx=split.fixedTotal - 646000 + asiaT;
+  const exp26=fixedEx+split.vcTotal*stu;
+  const sur26=rev26-exp26;
+  document.getElementById('tr-surplus-box').innerHTML=
+    `2026 Est. Surplus (with Asia trip @ ${fmtN(stu)} students): <strong style="color:${sur26>=0?'#276749':'#c53030'}">${fmtB(sur26)}</strong> &nbsp;|&nbsp; Europe budget: <strong style="color:#c53030">${fmtB(euT)}</strong> &nbsp;|&nbsp; `+
+    (sur26>=euT?'<span style="color:#48bb78">✅ Surplus covers Europe</span>':'<span style="color:#c53030">⚠️ Shortfall: '+fmtB(euT-sur26)+'</span>');
+
+  const revPH=fee*100/107, grossPerStu=revPH;
+  const extraStu=Math.ceil(gap/grossPerStu);
+  const feeInc=gap/(stu*(100/107));
+
+  const paths=[
+    {path:'↑ Student count',       change:`+${fmtN(extraStu)} students`, pct:`+${(extraStu/stu*100).toFixed(1)}%`, note:extraStu<50000?'Achievable':'Stretch goal'},
+    {path:'↑ Registration fee',    change:`+฿${feeInc.toFixed(2)}/student`, pct:`+${(feeInc/fee*100).toFixed(1)}% vs ฿${fee}`, note:feeInc<15?'Low impact':'Review sensitivity'},
+    {path:'Redirect Pocket Money', change:`฿550,000 (one-time reserve)`, pct:`${(550000/gap*100).toFixed(0)}% of gap`, note:'One-time only'},
+    {path:'Reduce group size',     change:`${Math.ceil(asiaT/euP)} pax max (same ฿)`, pct:`vs ${pax} in 2025`, note:'Smaller group'},
+  ];
+  let html='';
+  paths.forEach(p=>{html+=`<tr><td>${p.path}</td><td class="num">${p.change}</td><td class="num">${p.pct}</td><td style="font-size:11px;color:#4a5568">${p.note}</td></tr>`;});
+  document.getElementById('tr-paths').innerHTML=html;
+
+  mkChart('ch-travel',{type:'bar',data:{
+    labels:['Asia (Hokkaido)','Europe (Target)','2026 Surplus'],
+    datasets:[{data:[asiaT/1e6,euT/1e6,sur26/1e6].map(v=>+v.toFixed(2)),backgroundColor:['rgba(66,153,225,.7)','rgba(245,101,101,.7)','rgba(72,187,120,.7)'],borderColor:['#4299e1','#f56565','#48bb78'],borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'฿'+v.toFixed(1)+'M'}}}}
+  });
+  saveState();
+}
+
+// ═══════════════ PASSWORD AUTH ═══════════════
+// ⬇ Change this to your team password
+const DASHBOARD_PASSWORD = 'TEDET2026';
+const AUTH_KEY = 'tedet2026_auth';
+
+function checkPw() {
+  const val = document.getElementById('pw-input').value;
+  if(val === DASHBOARD_PASSWORD) {
+    sessionStorage.setItem(AUTH_KEY, '1');
+    document.getElementById('pw-overlay').style.display = 'none';
+    document.getElementById('pw-input').value = '';
+  } else {
+    const err = document.getElementById('pw-err');
+    err.textContent = 'Incorrect password — try again';
+    const inp = document.getElementById('pw-input');
+    inp.style.borderColor='#e53e3e';
+    inp.value='';
+    setTimeout(()=>{ err.textContent=''; inp.style.borderColor=''; }, 2500);
+  }
+}
+
+function lockDashboard() {
+  sessionStorage.removeItem(AUTH_KEY);
+  document.getElementById('pw-overlay').style.display = 'flex';
+  setTimeout(()=>document.getElementById('pw-input').focus(), 100);
+}
+
+// Check auth on load — session-based (unlocked per browser tab session)
+(function initAuth(){
+  if(sessionStorage.getItem(AUTH_KEY) !== '1') {
+    document.getElementById('pw-overlay').style.display = 'flex';
+    setTimeout(()=>document.getElementById('pw-input').focus(), 100);
+  } else {
+    document.getElementById('pw-overlay').style.display = 'none';
+  }
+})();
+
+// ═══════════════ PERSIST (localStorage) ═══════════════
+const STORAGE_KEY = 'tedet2026_v1';
+const INPUT_IDS   = ['ov-stu','ov-fee','ov-fcgr','ov-travel','fc-stu','fc-fee','fc-travel',
+                     'be-fee','be-vc-ov','be-fc-ov','tr-pax','tr-asia','tr-eu','tr-stu','tr-fee'];
+
+function saveState() {
+  try {
+    const state = {
+      inputs: Object.fromEntries(INPUT_IDS.map(id => {
+        const el=document.getElementById(id); return [id, el?el.value:null];
+      })),
+      tags:   Object.fromEntries(LINE_ITEMS.map(it=>[it.id, it.tag])),
+      catGr:  {...CAT_GR}
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const badge=document.getElementById('save-badge');
+    if(badge){ badge.textContent='✓ Saved'; badge.style.opacity='1';
+      clearTimeout(badge._t); badge._t=setTimeout(()=>{badge.style.opacity='0';},1800); }
+  } catch(e) { console.warn('localStorage unavailable', e); }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const state = JSON.parse(raw);
+    // Restore input values
+    (INPUT_IDS).forEach(id => {
+      if(state.inputs && state.inputs[id]!=null) {
+        const el=document.getElementById(id); if(el) el.value=state.inputs[id];
+      }
+    });
+    // Restore tags (skip locked items)
+    if(state.tags) LINE_ITEMS.forEach(it=>{ if(!it.locked && state.tags[it.id]) it.tag=state.tags[it.id]; });
+    // Restore growth rates
+    if(state.catGr) Object.assign(CAT_GR, state.catGr);
+    return true;
+  } catch(e) { return false; }
+}
+
+function resetState() {
+  if(!confirm('Reset all inputs and cost tags to defaults?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+// ═══════════════ INIT ═══════════════
+loadState();        // restore before building UI
+buildTagUI();
+buildSliders();
+updateAll();
+updateTravel();
+</script>
+</body>
+</html>
